@@ -30,8 +30,6 @@ The released 1.1.1 for the Mac is hvcc's ARM code, which works on four samples a
 it is about -90 dB apart as long as no knob moves. While the knobs jump it is up to -10 dB apart in single samples, because it follows a
 change at another sample.
 
-As in the original, the knobs count pixels of the screen: at a pixel density of 2 they turn twice as fast.
-
 Not tested: the page in a native host, touch.
 
 ## What was changed
@@ -45,6 +43,8 @@ Not tested: the page in a native host, touch.
 - `override/HeavyDPF_WSTD_EQ_UI.cpp`: the question for the audio input, meant for DPF's own web page, is left out. Each control reports where
   its drag begins and ends. The original reported a begin only for a double click and an end only from the last knob.
   A release of the mouse waits until ImGui has seen the movement before it. In WebKit a drag quicker than one picture was lost.
+  A drag of the same length changes a knob equally at every pixel density, as the original does at 100 %. It counted the pixels of the screen,
+  so at 200 % its knobs turned twice as fast.
 - `.gitmodules`: addresses with https, which need no account.
 
 New are this folder, the workflow, and a line in the README. The original's workflow is gone.
