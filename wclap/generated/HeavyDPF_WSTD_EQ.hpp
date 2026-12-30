@@ -3,6 +3,7 @@
 #ifndef _HEAVY_LV2_WSTD_EQ_
 #define _HEAVY_LV2_WSTD_EQ_
 
+#include <atomic>
 #include "DistrhoPlugin.hpp"
 #include "DistrhoPluginInfo.h"
 #include "Heavy_WSTD_EQ.hpp"
@@ -86,7 +87,7 @@ protected:
   // -------------------------------------------------------------------
   // Process
 
-  // void activate() override;
+  void activate() override;
   // void deactivate() override;
 
 #if DISTRHO_PLUGIN_WANT_MIDI_INPUT
@@ -104,7 +105,10 @@ protected:
 
 private:
   // parameters
-  float _parameters[4]; // in range of [0,1]
+  std::atomic<float> _parameters[4]; // set on any thread
+  std::atomic<bool> _changed[4] {}; // not yet passed on to the engine
+  bool _hasRun = false;
+  void sendParameter(uint32_t index);
 
   // transport values
   bool wasPlaying = false;

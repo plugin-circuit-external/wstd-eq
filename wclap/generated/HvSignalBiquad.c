@@ -123,7 +123,9 @@ void __hv_biquad_f(SignalBiquad *o, hv_bInf_t bIn, hv_bInf_t bX0, hv_bInf_t bX1,
 
   *bOut = (float32x4_t) {y0, y1, y2, y3};
 #else
-  const float y = bIn*bX0 + o->xm1*bX1 + o->xm2*bX2 - o->ym1*bY1 - o->ym2*bY2;
+  float y = bIn*bX0 + o->xm1*bX1 + o->xm2*bX2 - o->ym1*bY1 - o->ym2*bY2;
+  // changed for WebAssembly, which has no ScopedDenormalDisable
+  if (y > -1e-30f && y < 1e-30f) y = 0.0f;
   o->xm2 = o->xm1; o->xm1 = bIn;
   o->ym2 = o->ym1; o->ym1 = y;
   *bOut = y;

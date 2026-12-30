@@ -2,6 +2,8 @@
 
 #include "Heavy_WSTD_EQ.h"
 #include "HeavyDPF_WSTD_EQ.hpp"
+#include <algorithm>
+#include <cmath>
 #include <set>
 
 #include "extra/ScopedDenormalDisable.hpp"
@@ -93,7 +95,7 @@ HeavyDPF_WSTD_EQ::HeavyDPF_WSTD_EQ()
   
   // ensure that the new context has the current parameters
   for (int i = 0; i < HV_DPF_NUM_PARAMETER; ++i) {
-    setParameterValue(i, _parameters[i]);
+    sendParameter(i);
   }
 }
 
@@ -181,36 +183,25 @@ float HeavyDPF_WSTD_EQ::getParameterValue(uint32_t index) const
 
 void HeavyDPF_WSTD_EQ::setParameterValue(uint32_t index, float value)
 {
-  switch (index) {
-    case 0: {
-      _context->sendFloatToReceiver(
-          Heavy_WSTD_EQ::Parameter::In::HIGH,
-          value);
-      break;
-    }
-    case 1: {
-      _context->sendFloatToReceiver(
-          Heavy_WSTD_EQ::Parameter::In::LOW,
-          value);
-      break;
-    }
-    case 2: {
-      _context->sendFloatToReceiver(
-          Heavy_WSTD_EQ::Parameter::In::MID,
-          value);
-      break;
-    }
-    case 3: {
-      _context->sendFloatToReceiver(
-          Heavy_WSTD_EQ::Parameter::In::MID_FREQ,
-          value);
-      break;
-    }
-    
-    default: return;
-  }
+  // changed for WebAssembly: only noted here, run() passes it on. The engine's queue is emptied by process() alone and
+  // drops what doesn't fit, so with the audio stopped the last value of a long drag would get lost
+  if (index >= HV_DPF_NUM_PARAMETER)
+    return;
   _parameters[index] = value;
+  _changed[index] = true;
   
+}
+
+void HeavyDPF_WSTD_EQ::sendParameter(uint32_t index)
+{
+  static constexpr hv_uint32_t receivers[HV_DPF_NUM_PARAMETER] {
+    Heavy_WSTD_EQ::Parameter::In::HIGH,
+    Heavy_WSTD_EQ::Parameter::In::LOW,
+    Heavy_WSTD_EQ::Parameter::In::MID,
+    Heavy_WSTD_EQ::Parameter::In::MID_FREQ,
+  };
+  _changed[index] = false;
+  _context->sendFloatToReceiver(receivers[index], _parameters[index]);
 }
 
 void HeavyDPF_WSTD_EQ::setOutputParameter(uint32_t sendHash, const HvMessage *m)
@@ -221,10 +212,13 @@ void HeavyDPF_WSTD_EQ::setOutputParameter(uint32_t sendHash, const HvMessage *m)
 // -------------------------------------------------------------------
 // Process
 
-// void HeavyDPF_WSTD_EQ::activate()
-// {
-
-// }
+// changed for WebAssembly: a host that wants the plugin reset starts it again, so what sounds on has to end here
+void HeavyDPF_WSTD_EQ::activate()
+{
+  if (_hasRun)
+    sampleRateChanged(getSampleRate());
+  _hasRun = false;
+}
 
 // void HeavyDPF_WSTD_EQ::deactivate()
 // {
@@ -302,6 +296,11 @@ void HeavyDPF_WSTD_EQ::hostTransportEvents(uint32_t frames)
 // -------------------------------------------------------------------
 // DPF Plugin run() loop
 
+static float limited(float value, float most)
+{
+  return std::isfinite(value) ? std::clamp(value, -most, most) : 0.0f;
+}
+
 #if DISTRHO_PLUGIN_WANT_MIDI_INPUT
 void HeavyDPF_WSTD_EQ::run(const float** inputs, float** outputs, uint32_t frames, const MidiEvent* midiEvents, uint32_t midiEventCount)
 {
@@ -310,6 +309,10 @@ void HeavyDPF_WSTD_EQ::run(const float** inputs, float** outputs, uint32_t frame
 void HeavyDPF_WSTD_EQ::run(const float** inputs, float** outputs, uint32_t frames)
 {
 #endif
+  for (int i = 0; i < HV_DPF_NUM_PARAMETER; ++i)
+    if (_changed[i])
+      sendParameter(i);
+
   hostTransportEvents(frames);
 
   const ScopedDenormalDisable sdd;
@@ -318,7 +321,20 @@ void HeavyDPF_WSTD_EQ::run(const float** inputs, float** outputs, uint32_t frame
   if (timePos.playing && timePos.bbt.valid)
     _context->sendMessageToReceiverV(HV_HASH_DPF_BPM, 0, "f", timePos.bbt.beatsPerMinute);
 
-  _context->process((float**)inputs, outputs, frames);
+  // changed for WebAssembly: no infinite or absurd values into the engine or out of it
+  _hasRun = true;
+  for (uint32_t i = 0; i < frames; ++i)
+  {
+    const float left = limited(inputs[0][i], 100.0f), right = limited(inputs[1][i], 100.0f);
+    outputs[0][i] = left;
+    outputs[1][i] = right;
+  }
+
+  _context->process(outputs, outputs, frames);
+
+  for (int channel = 0; channel < 2; ++channel)
+    for (uint32_t i = 0; i < frames; ++i)
+      outputs[channel][i] = limited(outputs[channel][i], 99.99999f);
 }
 
 // -------------------------------------------------------------------
@@ -335,7 +351,7 @@ void HeavyDPF_WSTD_EQ::sampleRateChanged(double newSampleRate)
 
   // ensure that the new context has the current parameters
   for (int i = 0; i < HV_DPF_NUM_PARAMETER; ++i) {
-    setParameterValue(i, _parameters[i]);
+    sendParameter(i);
   }
 }
 

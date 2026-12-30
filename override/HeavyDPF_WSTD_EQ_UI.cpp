@@ -3,7 +3,7 @@
  */
 
 #include "DistrhoUI.hpp"
-#ifdef DISTRHO_OS_WASM
+#if defined(DISTRHO_OS_WASM) && !defined(DISTRHO_PLUGIN_TARGET_CLAP)
 #include "DistrhoStandaloneUtils.hpp"
 #endif
 #include "ResizeHandle.hpp"
@@ -92,7 +92,7 @@ protected:
         const float width = getWidth();
         const float height = getHeight();
         const float margin = 0.0f;
-        #ifdef DISTRHO_OS_WASM
+        #if defined(DISTRHO_OS_WASM) && !defined(DISTRHO_PLUGIN_TARGET_CLAP)
         static bool inputActive = false;
         #endif
 
@@ -136,7 +136,7 @@ protected:
             ImGui::Dummy(ImVec2(0.0f, 8.0f * getScaleFactor()));
             ImGui::PushFont(defaultFont);
 
-            #ifdef DISTRHO_OS_WASM
+            #if defined(DISTRHO_OS_WASM) && !defined(DISTRHO_PLUGIN_TARGET_CLAP)
             if (!inputActive)
             {
                 ImGui::OpenPopup("Activate");
@@ -170,6 +170,10 @@ protected:
                 }
                 setParameterValue(0, fhigh);
             }
+            else if (ImGui::IsItemActivated())
+                editParameter(0, true);
+            if (ImGui::IsItemDeactivated())
+                editParameter(0, false);
             ImGui::PopStyleColor(2);
 
             ImGui::PushStyleColor(ImGuiCol_ButtonActive,    (ImVec4)MidColorActive);
@@ -184,6 +188,10 @@ protected:
                 }
                 setParameterValue(2, fmid);
             }
+            else if (ImGui::IsItemActivated())
+                editParameter(2, true);
+            if (ImGui::IsItemDeactivated())
+                editParameter(2, false);
             ImGui::PopStyleColor(2);
 
             ImGui::Dummy(ImVec2(7.5f * getScaleFactor(), 0.0f)); ImGui::SameLine();
@@ -199,6 +207,10 @@ protected:
                 }
                 setParameterValue(3, ffreq);
             }
+            else if (ImGui::IsItemActivated())
+                editParameter(3, true);
+            if (ImGui::IsItemDeactivated())
+                editParameter(3, false);
             ImGui::PopStyleColor(2);
 
             ImGui::PushStyleColor(ImGuiCol_ButtonActive,    (ImVec4)LowColorActive);
@@ -213,15 +225,11 @@ protected:
                 }
                 setParameterValue(1, flow);
             }
-            ImGui::PopStyleColor(2);
-
+            else if (ImGui::IsItemActivated())
+                editParameter(1, true);
             if (ImGui::IsItemDeactivated())
-            {
-                editParameter(0, false);
                 editParameter(1, false);
-                editParameter(2, false);
-                editParameter(3, false);
-            }
+            ImGui::PopStyleColor(2);
 
             ImGui::PopFont();
         }
